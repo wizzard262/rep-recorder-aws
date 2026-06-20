@@ -1,18 +1,49 @@
-# This .gitignore is appropriate for repositories deployed to GitHub Pages and using
-# a Gemfile as specified at https://github.com/github/pages-gem#conventional
+# Node
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
 
-# Basic Jekyll gitignores (synchronize to Jekyll.gitignore)
-_site/
-.sass-cache/
-.jekyll-cache/
-.jekyll-metadata
+# Angular build output
+frontend/dist/
+frontend/.angular/
+frontend/.cache/
 
-# Additional Ruby/bundler ignore for when you run: bundle install
-/vendor
+# Nest.js build output
+backend/dist/
+backend/.webpack/
+backend/*.js
+backend/*.js.map
 
-# Specific ignore for GitHub Pages
-# GitHub Pages will always use its own deployed version of pages-gem
-# This means GitHub Pages will NOT use your Gemfile.lock and therefore it is
-# counterproductive to check this file into the repository.
-# Details at https://github.com/github/pages-gem/issues/768
-Gemfile.lock
+# Lambda packages
+backend/lambda.zip
+backend/.serverless/
+backend/.aws-sam/
+
+# Environment files
+*.env
+*.env.local
+*.env.production
+*.env.development
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Coverage
+coverage/
+nyc_output/
+
+# Temporary files
+tmp/
+temp/
+*.tmp

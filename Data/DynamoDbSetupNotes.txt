@@ -1,0 +1,124 @@
+The Existing JSON structure of data which is c.300 records of this form:
+
+{
+	"id": "2a8f34da-9d25-474a-b689-d00f4b0d85db",
+	"Date": "2026-06-07T20:50:35.151Z",
+	"ExerciseMovement": 
+	{
+		"Name": "Deadlift Shrug",
+        "Type": 2,
+        "IsCompound": true
+	},
+	"KilogramMass": 70,
+    "Repetitions": 30
+}
+
+Steps:
+=================
+1. 
+	Export all data from Cosmos DB (c.300 rows)
+	No! It seemed easier to get form the existing Azure API via HTTP.
+	Remove all all Cosmos Metadata from: RepRecorderCosmosDdFullDataOutput.json
+	reformat as NDJSON (default formatting failed the Dynamo DB upload, see below)
+	(Copliot struggled with understanding this and producing all rows correctly
+	had to split the 300 rows into output of 15 blocks! still seemed to miss a few)
+	Some ID's are not GUIDS, seems its not a problem (if all are unique).
+	Now it see Dynamo needs more specifc reformatting, see below
+	
+2. 
+	Login AWS Console → Zone: Europe (London) eu-west-2
+3.
+
+	Create new S3 bucket: 
+		AWS Region specfic: Europe (London) eu-west-2
+		Name: 				bucket-009280612182-eu-west-2-an
+		Default settings
+		URL:  				s3://bucket-009280612182-eu-west-2-an
+		
+4.
+	Upload: 						NdjsonForDynamoDbImport.json
+	to bucket: 						bucket-009280612182-eu-west-2-an
+	destination: 					s3://bucket-009280612182-eu-west-2-an
+	
+5.
+	Make the JSON data file public (not needed but we may want to view)
+		Block All Public Access: 		turn OFF
+		Edit object ownership:			??? set more open
+		Go to object --> Permissions:	Block all public access = OFF
+		Go to object --> Obj Actions:	Make public using ACL --> Make Public button		
+		S3 URI:							s3://bucket-009280612182-eu-west-2-an/DynamoRepRecorderDateUpload.json		
+		Resource URL:					https://bucket-009280612182-eu-west-2-an.s3.eu-west-2.amazonaws.com/DynamoRepRecorderDateUpload.json
+	
+6. 
+	N.B. I created in Region:Stockholm with delete protection, I want keep ALL my resources in London!
+		Tables: RepRecorder --> scroll down
+		Delete protection --> turn off
+		Actions --> Delete Table
+		Recreate DB Table in London!
+7.
+	N.B. Importing date creates a new Dynamo DB (so don't create table first)
+	
+	DynamoDB --> Imports from S3
+	Browse S3 --> RepRecorderCosmosDbDataNoCosmosMetadata.json --> Next:
+		Table Name:                  	"RepRecorder"	
+		Primary Key (Partition Key): 	"id" (String)
+		Sort Key:                    	"date" (String) <-- sorting by date will be free as no extra GSI's needed
+		Table Settings: 				Default settings sets:
+			Table Class: 				 	Dynamo DB Standard
+			Read/write capacity settings:	
+				Capacity mode(i.e. Billing Mode):	On‑Demand (PAY‑PER‑REQUEST, cheapest possible)
+													Cost: Reads: £0.25 per million, 
+													Writes: £1.25 per million,
+													Storage: tiny, 
+													Hopefully stays at: £0.00/month.				
+			Warm Throughput Reads: 			Default
+			Warm ThroughputWrites:			Default
+			Secondary Indexes (GSI's)		None
+											Instead of adding GSI's (Global Secondary Indexes) to the Dynamo DB
+											I'll read the whole tiny dataset and deal with it,probably on the client.
+			Encryption at rest:				Default - AWS owned key 
+
+			Resource Based Policy:			None
+			Tags:							None
+	
+	***** FAILED *****
+		Your import failed. Error: Some of the items failed validation checks and were not imported. Please check CloudWatch error logs for more details.
+		Look at Cloudwatch log group: arn:aws:logs:eu-west-2:009280612182:log-group:/aws-dynamodb/imports:* 		
+			1 error:
+				{
+					"itemS3Pointer": {
+						"bucket": "bucket-009280612182-eu-west-2-an",
+						"key": "RepRecorderCosmosDbDataNoCosmosMetadata.json"
+					},
+					"importArn": "arn:aws:dynamodb:eu-west-2:009280612182:table/RepRecorder/import/01781950162573-587ade7d",
+					"errorMessages": [
+						"Unexpected token. Remainder of the file will not be processed."
+					]
+				}				
+		RIGHT, it will not accept ANY array, it wants: newline‑delimited JSON (NDJSON)
+		reformat and reupload file.
+
+	***** FAILED *****
+		Your import failed. Error: Some of the items failed validation checks and were not imported. Please check CloudWatch error logs for more details.
+		Look at Cloudwatch log group: arn:aws:logs:eu-west-2:009280612182:log-group:/aws-dynamodb/imports:* 		
+			1 error:
+				{
+					"itemS3Pointer": {
+						"bucket": "bucket-009280612182-eu-west-2-an",
+						"key": "DynamoRepRecorderDateUpload.json"
+					},
+					"importArn": "arn:aws:dynamodb:eu-west-2:009280612182:table/RepRecorder/import/01781955822241-c2a8aeb1",
+					"errorMessages": [
+						"Expected 'Item' top level container. Remainder of the file will not be processed."
+					]
+				}
+		RIGHT, it will not accept any old object, it must be wrapped: Item and each property pass a data type: 
+		e.g. {"Item":{"id":{"S":"aa778899-bbcc-ddee-ff00-11223344ccdd"},"date":{"S":"2026-04-18T12:14:48.985Z"},"movementName":{"S":"Bench Press"},"movementType":{"S":"Push"},"movementIsCompound":{"BOOL":true},"kilogramMass":{"N":"68"},"repetitions":{"N":"30"}}}
+			reformat and reupload file: 7. DynamoRepRecorderDataUploadDynamoFormattedHopefullyCorrectly.json
+			s3 uri: s3://bucket-009280612182-eu-west-2-an/7. DynamoRepRecorderDataUploadDynamoFormattedHopefullyCorrectly.json
+			
+	***** SUCCESS! *****	
+		Turn on Delete protection
+8.
+	todo
+	
